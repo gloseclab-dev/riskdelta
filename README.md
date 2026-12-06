@@ -23,6 +23,17 @@ Temporal Security Intelligence Platform — Evidence-driven security risk analys
 
 ---
 
+## Why RISKDELTA? (The Problem & Solution)
+
+Traditional security scanners (like Semgrep, Trivy, or CodeQL) act like a camera—every scan outputs a static, overwhelming list of alerts. When developers modify code, simple line shifts cause old vulnerabilities to appear as "new" findings, making it nearly impossible to prove whether application security is actually improving or degrading.
+
+**RISKDELTA acts as a temporal security analyst** by comparing historical snapshots (`t0`) against new scans (`t1`):
+
+- **Immutable Snapshots:** Every uploaded SARIF 2.1.0 or JSON report is stored as a point-in-time security snapshot.
+- **Smart Fingerprinting:** Tracks each finding by rule, file, and code context rather than fragile line numbers—accurately distinguishing truly `NEW` vulnerabilities from `RELOCATED` (shifted lines), `PERSISTING` (unresolved debt), `REGRESSED` (reintroduced), or `DISAPPEARED` findings.
+- **Severity-Weighted Net Risk Delta:** Fixing a `CRITICAL` secret leak (`-10.0`) while introducing a `MEDIUM` XSS issue (`+4.0`) yields a measurable **`-6.00` Net Risk Delta**, giving teams concrete proof of risk reduction.
+- **100% Local-First Privacy:** Runs completely offline with SQLite persistence and automatic secret redaction on ingest—sensitive source code and credentials never leave your machine.
+
 ## Interface Walkthrough & Key Capabilities
 
 ### 1. Local Report Ingestion & Security Posture Overview
