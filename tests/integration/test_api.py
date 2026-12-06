@@ -21,6 +21,18 @@ from engine.models.snapshot import ProjectScope
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
 
 
+def _login_default(
+    client: TestClient,
+    username: str = "riskdelta",
+    password: str = "riskdelta",
+) -> None:
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"username": username, "password": password},
+    )
+    assert res.status_code == 200, res.text
+
+
 def test_api_project_ingest_compare_and_timeline(tmp_path: Path) -> None:
     db_path = tmp_path / "api_test.db"
     settings = Settings(env="test", data_dir=tmp_path, db_path=db_path)
@@ -35,6 +47,8 @@ def test_api_project_ingest_compare_and_timeline(tmp_path: Path) -> None:
         assert health.json()["status"] == "ok"
         assert health.headers["x-content-type-options"] == "nosniff"
         assert health.headers["x-frame-options"] == "DENY"
+
+        _login_default(client)
 
         proj_res = client.post(
             "/api/v1/projects",
@@ -131,6 +145,7 @@ def test_api_rejects_malicious_path_traversal_sarif(tmp_path: Path) -> None:
     }
 
     with TestClient(app) as client:
+        _login_default(client)
         proj = client.post("/api/v1/projects", json={"name": "sec-proj"}).json()
         res = client.post(
             "/api/v1/snapshots/ingest",
@@ -148,6 +163,7 @@ def test_api_upload_multipart_and_query_delta(tmp_path: Path) -> None:
     t1_bytes = (FIXTURES_DIR / "t1.sarif").read_bytes()
 
     with TestClient(app) as client:
+        _login_default(client)
         proj = client.post("/api/v1/projects", json={"name": "upload-proj"}).json()
         project_id = proj["id"]
 
@@ -190,6 +206,7 @@ def test_api_rejects_oversized_multipart_before_spooling(tmp_path: Path) -> None
 
     oversized_bytes = b"{" + (b" " * 4096) + b"}"
     with TestClient(app) as client:
+        _login_default(client)
         proj = client.post("/api/v1/projects", json={"name": "size-proj"}).json()
         res = client.post(
             "/api/v1/snapshots/upload",
@@ -287,6 +304,7 @@ def test_api_timeline_deterministic_tie_breaking_equal_timestamps(tmp_path: Path
 
     app = create_app(settings=settings)
     with TestClient(app) as client:
+        _login_default(client)
         snaps = client.get("/api/v1/snapshots", params={"project_id": "proj-tie"}).json()
         assert [s["id"] for s in snaps] == ["snap-a", "snap-b", "snap-c"]
 
@@ -308,5 +326,139 @@ def test_api_timeline_deterministic_tie_breaking_equal_timestamps(tmp_path: Path
         )
         assert cmp_res.status_code == 200
         assert cmp_res.json()["counts"]["regressed"] == 1
+
+
+def test_auth_requires_session_for_protected_routes_and_allows_public(tmp_path: Path) -> None:
+    db_path = tmp_path / "auth_guard.db"
+    app = create_app(settings=Settings(env="test", data_dir=tmp_path, db_path=db_path))
+
+    with TestClient(app) as client:
+        assert client.get("/api/v1/health").status_code == 200
+        assert client.get("/api/v1/auth/me").status_code == 401
+        assert client.get("/api/v1/projects").status_code == 401
+        assert client.post("/api/v1/projects", json={"name": "unauth"}).status_code == 401
+        assert client.get("/api/v1/snapshots").status_code == 401
+        assert client.get("/api/v1/deltas/timeline/proj-1").status_code == 401
+        assert (
+            client.post(
+                "/api/v1/deltas/compare",
+                json={"baseline_snapshot_id": "a", "target_snapshot_id": "b"},
+            ).status_code
+            == 401
+        )
+
+
+def test_auth_default_login_cookie_and_cors_credentials(tmp_path: Path) -> None:
+    db_path = tmp_path / "auth_login.db"
+    app = create_app(settings=Settings(env="test", data_dir=tmp_path, db_path=db_path))
+
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"username": "riskdelta", "password": "riskdelta"},
+            headers={"Origin": "http://127.0.0.1:3000"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["username"] == "riskdelta"
+        assert body["is_default_password"] is True
+        assert res.headers.get("access-control-allow-credentials") == "true"
+        assert res.headers.get("access-control-allow-origin") == "http://127.0.0.1:3000"
+
+        set_cookie = res.headers.get("set-cookie", "").lower()
+        assert "riskdelta_session=" in set_cookie
+        assert "httponly" in set_cookie
+        assert "samesite=lax" in set_cookie
+
+        me_res = client.get("/api/v1/auth/me")
+        assert me_res.status_code == 200
+        assert me_res.json()["username"] == "riskdelta"
+
+
+def test_auth_invalid_password_and_rate_limiting(tmp_path: Path) -> None:
+    db_path = tmp_path / "auth_ratelimit.db"
+    settings = Settings(
+        env="test",
+        data_dir=tmp_path,
+        db_path=db_path,
+        auth_rate_limit_max_attempts=3,
+        auth_rate_limit_window_sec=60,
+    )
+    app = create_app(settings=settings)
+
+    with TestClient(app) as client:
+        for _ in range(3):
+            bad = client.post(
+                "/api/v1/auth/login",
+                json={"username": "riskdelta", "password": "wrong-password"},
+            )
+            assert bad.status_code == 401
+
+        blocked = client.post(
+            "/api/v1/auth/login",
+            json={"username": "riskdelta", "password": "riskdelta"},
+        )
+        assert blocked.status_code == 429
+        assert "retry-after" in blocked.headers
+
+
+def test_auth_change_password_revokes_other_sessions_and_logout_revokes_current(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "auth_change_pw.db"
+    app = create_app(settings=Settings(env="test", data_dir=tmp_path, db_path=db_path))
+
+    with TestClient(app) as client_one, TestClient(app) as client_two:
+        _login_default(client_one)
+        _login_default(client_two)
+
+        # Wrong current password rejected cleanly with 400
+        bad_change = client_one.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "wrong-password", "new_password": "NewStrongPassword!9"},
+        )
+        assert bad_change.status_code == 400
+
+        # Short new password rejected by Pydantic min_length=8
+        short_change = client_one.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "riskdelta", "new_password": "short"},
+        )
+        assert short_change.status_code == 422
+
+        ok_change = client_one.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "riskdelta", "new_password": "NewStrongPassword!9"},
+        )
+        assert ok_change.status_code == 200
+        assert ok_change.json()["is_default_password"] is False
+
+        # Current session stays valid; other session is revoked
+        assert client_one.get("/api/v1/auth/me").status_code == 200
+        assert client_two.get("/api/v1/auth/me").status_code == 401
+
+        # Old default password no longer works
+        old_login = client_two.post(
+            "/api/v1/auth/login",
+            json={"username": "riskdelta", "password": "riskdelta"},
+        )
+        assert old_login.status_code == 401
+
+        # New password works
+        _login_default(client_two, password="NewStrongPassword!9")
+        assert client_two.get("/api/v1/auth/me").status_code == 200
+
+        # Logout revokes session in SQLite
+        saved_cookie = client_two.cookies.get("riskdelta_session")
+        assert saved_cookie is not None
+        logout_res = client_two.post("/api/v1/auth/logout")
+        assert logout_res.status_code == 200
+        assert client_two.get("/api/v1/auth/me").status_code == 401
+
+        # Even replaying the raw cookie fails because the DB session row was deleted
+        client_two.cookies.set("riskdelta_session", saved_cookie)
+        replay_res = client_two.get("/api/v1/auth/me")
+        assert replay_res.status_code == 401
+
 
 

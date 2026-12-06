@@ -14,6 +14,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from backend.app.api.v1.router import api_v1_router
 from backend.app.config import Settings, get_settings
 from backend.app.db.session import create_session_factory, create_sqlite_engine, init_db
+from backend.app.services.auth_service import LoginRateLimiter, seed_default_user
 from engine import __version__
 
 _SECURITY_HEADERS: list[tuple[bytes, bytes]] = [
@@ -129,9 +130,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         db_engine = create_sqlite_engine(resolved_settings.db_path)
         init_db(db_engine)
+        session_factory = create_session_factory(db_engine)
+        seed_default_user(session_factory, resolved_settings)
         app_instance.state.settings = resolved_settings
         app_instance.state.db_engine = db_engine
-        app_instance.state.session_factory = create_session_factory(db_engine)
+        app_instance.state.session_factory = session_factory
+        app_instance.state.rate_limiter = LoginRateLimiter(
+            max_attempts=resolved_settings.auth_rate_limit_max_attempts,
+            window_sec=resolved_settings.auth_rate_limit_window_sec,
+        )
         try:
             yield
         finally:
@@ -147,7 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origins,
-        allow_credentials=False,
+        allow_credentials=True,
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", "Accept"],
     )
