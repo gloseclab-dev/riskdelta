@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local-first RISKDELTA runtime state & secrets
+.env
+.env.*
+!.env.example
+.riskdelta/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Node / Next.js (Milestone 3)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

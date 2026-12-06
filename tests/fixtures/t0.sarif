@@ -1,0 +1,133 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "semgrep",
+          "semanticVersion": "1.90.0",
+          "rules": [
+            {
+              "id": "python.lang.security.audit.formatted-sql-query",
+              "name": "FormattedSqlQuery",
+              "shortDescription": {
+                "text": "Possible SQL injection via formatted query string"
+              },
+              "properties": {
+                "security-severity": "8.8",
+                "precision": "high",
+                "tags": ["security", "CWE-89"]
+              }
+            },
+            {
+              "id": "generic.secrets.security.detected-aws-key",
+              "name": "HardcodedCredential",
+              "shortDescription": {
+                "text": "Hardcoded cloud credential detected in source"
+              },
+              "properties": {
+                "security-severity": "9.4",
+                "precision": "high",
+                "tags": ["security", "CWE-798"]
+              }
+            },
+            {
+              "id": "python.lang.security.audit.subprocess-shell-true",
+              "name": "SubprocessShellTrue",
+              "shortDescription": {
+                "text": "Subprocess invoked with shell=True"
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "precision": "medium",
+                "tags": ["security", "CWE-78"]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "python.lang.security.audit.formatted-sql-query",
+          "level": "error",
+          "message": {
+            "text": "Untrusted input interpolated into SQL query."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/db/queries.py"
+                },
+                "region": {
+                  "startLine": 42,
+                  "endLine": 42,
+                  "snippet": {
+                    "text": "cursor.execute(f'SELECT * FROM users WHERE id = {user_id}')"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "app.db.queries.get_user"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "generic.secrets.security.detected-aws-key",
+          "level": "error",
+          "message": {
+            "text": "Found AWS key AKIAIOSFODNN7EXAMPLE and Bearer super_secret_token_1234567890"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/config/settings.py"
+                },
+                "region": {
+                  "startLine": 15,
+                  "endLine": 15,
+                  "snippet": {
+                    "text": "AWS_ACCESS_KEY_ID = 'AKIAIOSFODNN7EXAMPLE'"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "python.lang.security.audit.subprocess-shell-true",
+          "level": "warning",
+          "message": {
+            "text": "Avoid shell=True when invoking subprocess."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/utils/runner.py"
+                },
+                "region": {
+                  "startLine": 20,
+                  "endLine": 20,
+                  "snippet": {
+                    "text": "subprocess.run(cmd, shell=True)"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "app.utils.runner.exec_task"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

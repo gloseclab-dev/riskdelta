@@ -1,0 +1,1 @@
+"""RISKDELTA FastAPI application package."""
