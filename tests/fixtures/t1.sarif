@@ -1,0 +1,174 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "semgrep",
+          "semanticVersion": "1.90.0",
+          "rules": [
+            {
+              "id": "python.lang.security.audit.formatted-sql-query",
+              "name": "FormattedSqlQuery",
+              "shortDescription": {
+                "text": "Possible SQL injection via formatted query string"
+              },
+              "properties": {
+                "security-severity": "8.8",
+                "precision": "high",
+                "tags": ["security", "CWE-89"]
+              }
+            },
+            {
+              "id": "python.lang.security.audit.subprocess-shell-true",
+              "name": "SubprocessShellTrue",
+              "shortDescription": {
+                "text": "Subprocess invoked with shell=True"
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "precision": "medium",
+                "tags": ["security", "CWE-78"]
+              }
+            },
+            {
+              "id": "python.flask.security.xss.audit.direct-template-render",
+              "name": "DirectTemplateRender",
+              "shortDescription": {
+                "text": "Unescaped user input rendered into HTML response"
+              },
+              "properties": {
+                "security-severity": "6.1",
+                "precision": "high",
+                "tags": ["security", "CWE-79"]
+              }
+            },
+            {
+              "id": "python.lang.best-practice.legacy-helper",
+              "name": "LegacyHelper",
+              "shortDescription": {
+                "text": "Deprecated helper usage"
+              },
+              "properties": {
+                "security-severity": "2.0",
+                "precision": "low",
+                "tags": ["maintainability"]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "python.lang.security.audit.formatted-sql-query",
+          "level": "error",
+          "message": {
+            "text": "Untrusted input interpolated into SQL query."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/db/queries.py"
+                },
+                "region": {
+                  "startLine": 42,
+                  "endLine": 42,
+                  "snippet": {
+                    "text": "cursor.execute(f'SELECT * FROM users WHERE id = {user_id}')"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "app.db.queries.get_user"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.lang.security.audit.subprocess-shell-true",
+          "level": "warning",
+          "message": {
+            "text": "Avoid shell=True when invoking subprocess."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/utils/runner.py"
+                },
+                "region": {
+                  "startLine": 27,
+                  "endLine": 27,
+                  "snippet": {
+                    "text": "subprocess.run(cmd, shell=True)"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "app.utils.runner.exec_task"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.flask.security.xss.audit.direct-template-render",
+          "level": "warning",
+          "message": {
+            "text": "Render user-supplied greeting through MarkupSafe escape."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/web/render.py"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "return f'<h1>Hello {name}</h1>'"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "python.lang.best-practice.legacy-helper",
+          "level": "note",
+          "message": {
+            "text": "Legacy helper will be retired in v2."
+          },
+          "suppressions": [
+            {
+              "kind": "inSource",
+              "justification": "Scheduled for deprecation next sprint"
+            }
+          ],
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/legacy/helper.py"
+                },
+                "region": {
+                  "startLine": 10,
+                  "endLine": 10,
+                  "snippet": {
+                    "text": "legacy_compat_mode()"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
