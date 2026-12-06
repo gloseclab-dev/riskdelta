@@ -1,7 +1,7 @@
 # riskdelta-
 Temporal Security Intelligence Platform — Evidence-driven security risk analysis. 
 <div align="center">
-  <img src="docs/assets/logo.svg" alt="RISKDELTA Logo" width="620" />
+  <img src="docs/assets/logo.png" alt="RISKDELTA Logo" width="620" />
 
   <h3>Temporal Security Intelligence Platform — Evidence-Driven Risk Analysis</h3>
 
