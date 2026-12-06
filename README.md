@@ -1,5 +1,3 @@
-# riskdelta-
-Temporal Security Intelligence Platform — Evidence-driven security risk analysis. 
 <div align="center">
   <img src="docs/assets/logo.png" alt="RISKDELTA Logo" width="620" />
 
@@ -7,7 +5,7 @@ Temporal Security Intelligence Platform — Evidence-driven security risk analys
 
   <p>
     <img src="https://img.shields.io/badge/version-v0.2.0-22d3ee?style=flat-square" alt="Version" />
-    <img src="https://img.shields.io/badge/Python-3.13-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python" />
+    <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python" />
     <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
     <img src="https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js" />
     <img src="https://img.shields.io/badge/SQLite-Local--First-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
@@ -73,29 +71,65 @@ Traditional security scanners (like Semgrep, Trivy, or CodeQL) act like a camera
 
 | Layer | Technology |
 | :--- | :--- |
-| **Core Engine** | Python 3.13, SARIF 2.1.0 Parser, Deterministic Fingerprinting & Temporal Diff Engine |
+| **Core Engine** | Python 3.11+, SARIF 2.1.0 Parser, Deterministic Fingerprinting & Temporal Diff Engine |
 | **Backend API** | FastAPI, Uvicorn, SQLite (Local-First Persistence) |
 | **Frontend UI** | Next.js 15 (App Router), TypeScript, Tailwind CSS |
 | **Security & Auth** | `hashlib.scrypt` Password Hashing, Brute-Force Rate Limiting, Revocable `HttpOnly` / `SameSite=Lax` Cookies, Next.js Same-Origin Proxy |
 
 ---
+
+## Quick Start (Local)
+
+**Requirements:** Python 3.11+, Node.js 18.18+ (required by Next.js 15) and npm.
+
+### 1. Start the Backend (FastAPI)
+
+```bash
+python -m venv .venv
+
+# Linux / macOS
+source .venv/bin/activate
+# Windows PowerShell
+# .\.venv\Scripts\Activate.ps1
+
+pip install -e ".[dev]"
+cp .env.example .env        # optional: local overrides
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
 ### 2. Start the Frontend (Next.js)
+
 ```bash
 cd frontend
 npm install
 npm run dev
-[!NOTE]
-Windows PowerShell users: If PowerShell blocks npm.ps1 with an execution policy error (UnauthorizedAccess), either invoke npm.cmd directly (npm.cmd install and npm.cmd run dev) or allow local scripts for your user once:
+```
 
-PowerShell
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+Open <http://localhost:3000> and sign in with the seeded local account
+(`riskdelta` / `riskdelta`). You will be prompted to change the default password.
 
-## Quick Start (Local)
+> [!NOTE]
+> **Windows PowerShell users:** if PowerShell blocks `npm.ps1` with an execution policy error
+> (`UnauthorizedAccess`), either call `npm.cmd` directly (`npm.cmd install`, `npm.cmd run dev`)
+> or allow local scripts for your user once:
+>
+> ```powershell
+> Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+> ```
 
-### 1. Start the Backend (FastAPI)
+> [!WARNING]
+> The default credentials are for local use only. Change the password on first login and do not
+> expose the backend to a network without setting `RISKDELTA_DEFAULT_PASSWORD` and
+> `RISKDELTA_COOKIE_SECURE=true` behind HTTPS.
+
+## Development
+
 ```bash
-python -m venv .venv
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+pytest          # run the test suite
+ruff check .    # lint
+mypy engine backend   # type-check
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
